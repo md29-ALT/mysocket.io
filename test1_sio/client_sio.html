@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" type="text/css" href="style.css" />
+    <title>Chat Socket.io test</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>♖ Chat socket.io</h1>
+            <div class="status" id="status">Déconnecté</div>
+        </div>
+
+        <div class="login-form" id="loginForm">
+            <div class="error" id="error" style="display: none;"></div>
+            <input type="text" id="usernameInput" placeholder="Votre pseudo" maxlength="20" autofocus>
+            <input type="text" id="tokenInput" placeholder="Token (SECRET_TOKEN_666)" value="SECRET_TOKEN_666">
+            <button id="connectBtn">Se connecter</button>
+        </div>
+
+        <div class="chat-container" id="chatContainer">
+            <div class="messages" id="messages"></div>
+            <div class="input-area">
+                <input type="text" id="messageInput" placeholder="Votre message..." maxlength="500">
+                <button id="sendBtn">Envoyer</button>
+                <button id="disconnectButton">Déconnexion</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+
+        let username = '';
+        let inputToken = '';
+
+        // Éléments DOM
+        const loginForm = document.getElementById('loginForm');
+        const chatContainer = document.getElementById('chatContainer');
+        const usernameInput = document.getElementById('usernameInput');
+        const tokenInput = document.getElementById('tokenInput');
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnBtn = document.getElementById('disconnectButton');
+        const messagesDiv = document.getElementById('messages');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const statusDiv = document.getElementById('status');
+        const errorDiv = document.getElementById('error');
+
+        let socketChat; // déclaré en dehors de la fonction connect pour qu'il soit accessible dans le contexte de la fonction closeConnection
+
+        // connexion
+        function connect() {
+            inputToken = tokenInput.value.trim()
+            username = usernameInput.value.trim()
+
+            if (!validateConnect()) return;
+
+            const socketChat = io('http://localhost:8666/chat', {
+                reconnectionAttempts: 5, // Nombre de tentatives de reconnexion
+                reconnectionDelay: 1000, // Délai entre les tentatives (ms)
+                auth: { token: inputToken }
+            })
+
+            socketChat.on('connect', () => {
+                console.log("validateConnect() : ", validateConnect())
+                console.log("[client]connecté au namespace /chat : ", username);
+                updateStatus('connected', `Connecté en tant que ${username}`);
+                socketChat.emit(`message', "${username} > from client ! (namespace /chat)"`);
+                connectBtn.disabled = true;
+                // Afficher le chat
+                loginForm.style.display = 'none';
+                chatContainer.classList.add('active');
+                messageInput.focus();
+            })
+            // Écoute l'événement de déconnexion
+            socketChat.on('disconnect', () => {
+                console.log('Déconnecté du serveur');
+            });
+        }
+
+        function validateConnect() {
+            console.log(`[validateConnect()] username : ${username.length} token: ${inputToken.length}`)
+            return (username.length > 3 && inputToken.length > 3) ? true : false;
+        }
+
+        // Envoi message
+        function sendMessage() {
+            const text = messageInput.value.trim();
+            if (!text) return;
+            messageInput.value = '';
+            messageInput.focus();
+        }
+        /*
+                // Déconnexion socket.io
+                function closeConnection(socket) {
+                    if (socket) {
+                        socket.disconnect();
+                        console.log('Connexion fermée');
+                    }
+                    else {
+                        console.error('socket non défini');
+                    }
+                }
+        */
+
+        // Déconnexion socket.io
+        function closeConnection() {
+            if (socketChat) {
+                socketChat.disconnect();
+                console.log('Connexion fermée');
+            } else {
+                console.error('socketChat est undefined, impossible de se déconnecter.');
+            }
+        }
+
+        // status
+        function updateStatus(state, text) {
+            // remplace toutes les classe de statusDiv (au départ class="status") par : class="status connected"
+            statusDiv.className = `status ${state}`;
+            statusDiv.textContent = text;
+        }
+
+        // Event listeners
+        connectBtn.addEventListener('click', connect);
+
+        usernameInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') connect();
+        });
+
+        tokenInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') connect();
+        });
+
+        sendBtn.addEventListener('click', sendMessage);
+
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        disconnBtn.addEventListener('click', () => closeConnection(socketChat));
+
+    </script>
+</body>
+
+</html>
